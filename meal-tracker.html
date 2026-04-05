@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Appetite Check-In</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #F5F0E8; font-family: system-ui, -apple-system, sans-serif; color: #3a2e28; min-height: 100vh; }
+
+  header { background: #3a2e28; padding: 20px 24px; text-align: center; }
+  header h1 { font-family: Georgia, serif; color: #F5F0E8; font-size: 1.6rem; letter-spacing: 0.05em; text-transform: uppercase; }
+  header p { color: #c8b8a8; font-size: 0.8rem; margin-top: 4px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  nav { display: flex; background: #2a201a; }
+  nav button { flex: 1; padding: 12px; border: none; background: transparent; color: #c8b8a8; font-size: 0.85rem; cursor: pointer; letter-spacing: 0.08em; text-transform: uppercase; transition: all 0.2s; border-bottom: 3px solid transparent; }
+  nav button.active { color: #F5F0E8; border-bottom-color: #E07060; background: #3a2e28; }
+  nav button:hover:not(.active) { background: #332620; color: #e8d8c8; }
+
+  .tab-content { display: none; padding: 20px; max-width: 800px; margin: 0 auto; }
+  .tab-content.active { display: block; }
+
+  /* Zone sections */
+  .zone-section { margin-bottom: 24px; }
+  .zone-label { font-family: Georgia, serif; font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; padding: 6px 12px; border-radius: 4px; display: inline-block; margin-bottom: 12px; font-weight: bold; }
+  .zone-desperation .zone-label { background: #C0503A; color: white; }
+  .zone-flow .zone-label { background: #5a8878; color: white; }
+  .zone-discomfort .zone-label { background: #6a5020; color: white; }
+
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+
+  .card { border-radius: 14px; padding: 16px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; position: relative; min-height: 160px; display: flex; flex-direction: column; justify-content: space-between; }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+  .card:active { transform: translateY(-1px); }
+  .card .rating-num { font-family: Georgia, serif; font-size: 0.75rem; opacity: 0.7; margin-bottom: 2px; }
+  .card .rating-name { font-family: Georgia, serif; font-size: 1rem; font-weight: bold; line-height: 1.2; margin-bottom: 8px; }
+  .card .card-icon { font-size: 2rem; margin: 8px 0; }
+  .card .card-desc { font-size: 0.75rem; opacity: 0.85; line-height: 1.4; }
+
+  /* Card colors */
+  .card-0 { background: #C0503A; color: white; }
+  .card-1 { background: #D96050; color: white; }
+  .card-2 { background: #E8906A; color: white; }
+  .card-3 { background: #E07060; color: white; }
+  .card-4 { background: #A8C8B8; color: #2a3a34; }
+  .card-5 { background: #B8B4A8; color: #2a2820; }
+  .card-6 { background: #7aaa90; color: white; }
+  .card-7 { background: #C85A40; color: white; }
+  .card-8 { background: #C8A830; color: white; }
+  .card-9 { background: #C4BC9C; color: #3a3020; }
+  .card-10 { background: #2A6870; color: white; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px); background: #3a2e28; color: white; padding: 12px 24px; border-radius: 30px; font-size: 0.85rem; transition: transform 0.3s ease; z-index: 1000; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Meal tracker */
+  .meal-panel { background: white; border-radius: 16px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .meal-panel h2 { font-family: Georgia, serif; font-size: 1.2rem; margin-bottom: 16px; color: #3a2e28; }
+  .meal-panel h3 { font-size: 0.9rem; font-weight: 600; margin-bottom: 12px; color: #6a5a50; text-transform: uppercase; letter-spacing: 0.08em; }
+
+  .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.2s; }
+  .btn-primary { background: #C0503A; color: white; }
+  .btn-primary:hover { background: #a03a28; }
+  .btn-primary:disabled { background: #c8a898; cursor: not-allowed; }
+  .btn-secondary { background: #e8e0d8; color: #3a2e28; }
+  .btn-secondary:hover { background: #d8d0c8; }
+  .btn-success { background: #4a8868; color: white; }
+  .btn-success:hover { background: #386858; }
+
+  .mini-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
+  .mini-card { border-radius: 10px; padding: 10px; cursor: pointer; transition: all 0.15s; text-align: center; border: 3px solid transparent; }
+  .mini-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  .mini-card.selected { border-color: #3a2e28; transform: scale(1.05); }
+  .mini-card .mini-num { font-size: 1.2rem; font-weight: bold; }
+  .mini-card .mini-name { font-size: 0.65rem; margin-top: 2px; line-height: 1.2; }
+
+  /* Taste slider */
+  .slider-wrap { margin: 16px 0; }
+  .slider-wrap label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; }
+  .slider-labels { display: flex; justify-content: space-between; font-size: 0.7rem; color: #8a7a70; margin-top: 4px; }
+  input[type=range] { width: 100%; height: 6px; appearance: none; background: linear-gradient(to right, #C0503A, #C8A830, #4a8868); border-radius: 3px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #3a2e28; cursor: pointer; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+
+  .notes-input { width: 100%; padding: 10px 14px; border: 2px solid #e0d8d0; border-radius: 8px; font-size: 0.85rem; resize: vertical; min-height: 60px; background: #faf8f5; outline: none; transition: border-color 0.2s; }
+  .notes-input:focus { border-color: #C0503A; }
+
+  .meal-status { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #f5f0e8; border-radius: 10px; margin-bottom: 16px; }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .status-dot.active { background: #4a8868; animation: pulse 1.5s infinite; }
+  .status-dot.idle { background: #c8b8a8; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* History */
+  .chart-container { background: white; border-radius: 16px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .chart-container h3 { font-family: Georgia, serif; font-size: 1rem; margin-bottom: 16px; color: #3a2e28; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  .log-table { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .log-table h3 { font-family: Georgia, serif; font-size: 1rem; margin-bottom: 16px; }
+  .log-entry { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0e8e0; }
+  .log-entry:last-child { border-bottom: none; }
+  .log-badge { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: bold; color: white; flex-shrink: 0; }
+  .log-entry-info { flex: 1; }
+  .log-entry-title { font-size: 0.9rem; font-weight: 600; }
+  .log-entry-meta { font-size: 0.75rem; color: #8a7a70; margin-top: 2px; }
+  .log-entry-time { font-size: 0.75rem; color: #a89888; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: #a89888; }
+  .empty-state .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.9rem; }
+
+  .section-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+  .section-divider hr { flex: 1; border: none; border-top: 1px solid #e0d8d0; }
+  .section-divider span { font-size: 0.75rem; color: #a89888; text-transform: uppercase; letter-spacing: 0.1em; }
+
+  @media (max-width: 500px) {
+    .cards-grid { grid-template-columns: 1fr 1fr; }
+    .mini-cards { grid-template-columns: repeat(3, 1fr); }
+    header h1 { font-size: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const { useState, useEffect, useRef, useCallback } = React;
+
+const RATINGS = [
+  { r: 0, name: "Painfully Hungry", icon: "🕳️", desc: "Primal void, urgent cues: intense, pressing hunger.", zone: "desperation" },
+  { r: 1, name: "Ravenous & Irritable", icon: "😤", desc: "Heightened tension and irritability.", zone: "desperation" },
+  { r: 2, name: "Very Hungry", icon: "🍜", desc: "Eating the anticipation: looking forward to a meal.", zone: "desperation" },
+  { r: 3, name: "Polite Hunger", icon: "☕", desc: "A clear, distinct, comfortable hunger.", zone: "flow" },
+  { r: 4, name: "Subtle Hunger", icon: "↓", desc: "Slightly empty but not yet urgent.", zone: "flow" },
+  { r: 5, name: "Neutral", icon: "⚖️", desc: "Perfectly balanced and comfortable.", zone: "flow" },
+  { r: 6, name: "Initial Fullness", icon: "🫙", desc: "Beginning fullness: initial signals of satisfaction.", zone: "flow" },
+  { r: 7, name: "Comfortable Fullness", icon: "✨", desc: "Feels Satisfied and Content.", zone: "flow" },
+  { r: 8, name: "A Little Too Full", icon: "😕", desc: "Mild distention, not completely pleasant.", zone: "discomfort" },
+  { r: 9, name: "Very Full", icon: "🪣", desc: "Very Full: uncomfortable, feeling 'stuffed'.", zone: "discomfort" },
+  { r: 10, name: "Painfully Full", icon: "🤢", desc: "Potential nausea and extreme discomfort.", zone: "discomfort" },
+];
+
+const CARD_COLORS = ["#C0503A","#D96050","#E8906A","#E07060","#A8C8B8","#B8B4A8","#7aaa90","#C85A40","#C8A830","#C4BC9C","#2A6870"];
+const CARD_TEXT = ["white","white","white","white","#2a3a34","#2a2820","white","white","white","#3a3020","white"];
+
+const STORAGE_KEY = "appetiteLog_v1";
+
+function loadLog() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+}
+function saveLog(log) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(log)); } catch {}
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2800);
+}
+
+function formatTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function RatingCard({ rating, onClick, size = "full" }) {
+  const r = rating.r;
+  if (size === "mini") {
+    return React.createElement("div", {
+      className: `mini-card card-${r}`,
+      style: { background: CARD_COLORS[r], color: CARD_TEXT[r] },
+      onClick: () => onClick(r)
+    },
+      React.createElement("div", { className: "mini-num" }, r),
+      React.createElement("div", { style: { fontSize: "1.2rem" } }, rating.icon),
+      React.createElement("div", { className: "mini-name" }, rating.name)
+    );
+  }
+  return React.createElement("div", {
+    className: `card card-${r}`,
+    style: { background: CARD_COLORS[r], color: CARD_TEXT[r] },
+    onClick: () => onClick(r)
+  },
+    React.createElement("div", null,
+      React.createElement("div", { className: "rating-num" }, `Rating ${r}`),
+      React.createElement("div", { className: "rating-name" }, rating.name),
+    ),
+    React.createElement("div", { className: "card-icon" }, rating.icon),
+    React.createElement("div", { className: "card-desc" }, rating.desc)
+  );
+}
+
+function ZoneSection({ label, ratingFilter, onCardClick }) {
+  const cards = RATINGS.filter(r => r.zone === ratingFilter);
+  const zoneClass = ratingFilter === "desperation" ? "zone-desperation" : ratingFilter === "flow" ? "zone-flow" : "zone-discomfort";
+  const zoneLabels = {
+    desperation: "The Desperation Zone · Over-Hungry",
+    flow: "The Flow State · Optimal Satiety",
+    discomfort: "The Extremes · Discomfort Zone"
+  };
+  return React.createElement("div", { className: `zone-section ${zoneClass}` },
+    React.createElement("div", { className: "zone-label" }, zoneLabels[ratingFilter]),
+    React.createElement("div", { className: "cards-grid" },
+      ...cards.map(r => React.createElement(RatingCard, { key: r.r, rating: r, onClick: onCardClick }))
+    )
+  );
+}
+
+function CheckInTab({ onLog }) {
+  const handleClick = (r) => {
+    const entry = { type: "checkin", rating: r, timestamp: new Date().toISOString() };
+    onLog(entry);
+    const name = RATINGS[r].name;
+    showToast(`Logged! Rating ${r} · ${name} · ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`);
+  };
+  return React.createElement("div", null,
+    React.createElement("p", { style: { textAlign: "center", fontSize: "0.85rem", color: "#8a7a70", marginBottom: "20px" } },
+      "Tap a card to log your current hunger or fullness level"
+    ),
+    ["desperation", "flow", "discomfort"].map(zone =>
+      React.createElement(ZoneSection, { key: zone, ratingFilter: zone, onCardClick: handleClick })
+    )
+  );
+}
+
+function MiniCardPicker({ onPick, selected }) {
+  return React.createElement("div", { className: "mini-cards" },
+    RATINGS.map(r => React.createElement("div", {
+      key: r.r,
+      className: `mini-card ${selected === r.r ? "selected" : ""}`,
+      style: { background: CARD_COLORS[r.r], color: CARD_TEXT[r.r] },
+      onClick: () => onPick(r.r)
+    },
+      React.createElement("div", { className: "mini-num" }, r.r),
+      React.createElement("div", { style: { fontSize: "1rem" } }, r.icon),
+      React.createElement("div", { className: "mini-name" }, r.name)
+    ))
+  );
+}
+
+function MealTab({ onLog }) {
+  const [phase, setPhase] = useState("idle"); // idle | before | during | after
+  const [mealStart, setMealStart] = useState(null);
+  const [hungerBefore, setHungerBefore] = useState(null);
+  const [hungerAfter, setHungerAfter] = useState(null);
+  const [taste, setTaste] = useState(7);
+  const [notes, setNotes] = useState("");
+
+  const startMeal = () => setPhase("before");
+
+  const confirmBefore = () => {
+    if (hungerBefore === null) return;
+    setMealStart(new Date().toISOString());
+    setPhase("during");
+    showToast("Meal started! Log your after-meal rating when done.");
+  };
+
+  const endMeal = () => setPhase("after");
+
+  const saveMeal = () => {
+    if (hungerAfter === null) return;
+    const entry = {
+      type: "meal",
+      mealStart,
+      mealEnd: new Date().toISOString(),
+      hungerBefore,
+      hungerAfter,
+      tasteSatisfaction: taste,
+      notes,
+      timestamp: new Date().toISOString()
+    };
+    onLog(entry);
+    showToast(`Meal logged! Before: ${hungerBefore} → After: ${hungerAfter} · Taste: ${taste}/10`);
+    setPhase("idle");
+    setMealStart(null);
+    setHungerBefore(null);
+    setHungerAfter(null);
+    setTaste(7);
+    setNotes("");
+  };
+
+  const cancel = () => {
+    setPhase("idle");
+    setMealStart(null);
+    setHungerBefore(null);
+    setHungerAfter(null);
+  };
+
+  const tasteLabel = taste <= 2 ? "😣 Awful" : taste <= 4 ? "😐 Not Great" : taste <= 6 ? "🙂 Okay" : taste <= 8 ? "😊 Good" : "🤩 Amazing!";
+
+  return React.createElement("div", null,
+    React.createElement("div", { className: "meal-panel" },
+      React.createElement("h2", null, "🍽️ Meal Tracker"),
+
+      phase === "idle" && React.createElement("div", null,
+        React.createElement("div", { className: "meal-status" },
+          React.createElement("div", { className: "status-dot idle" }),
+          React.createElement("span", { style: { fontSize: "0.85rem", color: "#6a5a50" } }, "No meal in progress")
+        ),
+        React.createElement("button", { className: "btn btn-primary", onClick: startMeal }, "🍴 Start Logging a Meal")
+      ),
+
+      phase === "before" && React.createElement("div", null,
+        React.createElement("h3", null, "Step 1 · How hungry are you RIGHT NOW?"),
+        React.createElement(MiniCardPicker, { onPick: setHungerBefore, selected: hungerBefore }),
+        React.createElement("div", { style: { display: "flex", gap: "10px", marginTop: "16px" } },
+          React.createElement("button", { className: "btn btn-primary", onClick: confirmBefore, disabled: hungerBefore === null }, "Confirm & Start Meal"),
+          React.createElement("button", { className: "btn btn-secondary", onClick: cancel }, "Cancel")
+        )
+      ),
+
+      phase === "during" && React.createElement("div", null,
+        React.createElement("div", { className: "meal-status" },
+          React.createElement("div", { className: "status-dot active" }),
+          React.createElement("span", { style: { fontSize: "0.85rem", color: "#4a8868", fontWeight: 600 } },
+            `Meal in progress · Started at ${new Date(mealStart).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`
+          )
+        ),
+        React.createElement("p", { style: { fontSize: "0.85rem", color: "#6a5a50", marginBottom: "16px" } },
+          `Hunger before: Rating ${hungerBefore} · ${RATINGS[hungerBefore].name} ${RATINGS[hungerBefore].icon}`
+        ),
+        React.createElement("button", { className: "btn btn-success", onClick: endMeal }, "✅ Done Eating — Log Fullness")
+      ),
+
+      phase === "after" && React.createElement("div", null,
+        React.createElement("h3", null, "Step 2 · How full are you now?"),
+        React.createElement(MiniCardPicker, { onPick: setHungerAfter, selected: hungerAfter }),
+
+        React.createElement("div", { className: "section-divider" },
+          React.createElement("hr"),
+          React.createElement("span", null, "Taste Satisfaction"),
+          React.createElement("hr")
+        ),
+
+        React.createElement("div", { className: "slider-wrap" },
+          React.createElement("label", null, `How did the food taste? ${tasteLabel}`),
+          React.createElement("input", {
+            type: "range", min: 1, max: 10, value: taste,
+            onChange: e => setTaste(Number(e.target.value))
+          }),
+          React.createElement("div", { className: "slider-labels" },
+            React.createElement("span", null, "1 · Awful"),
+            React.createElement("span", null, "5 · Okay"),
+            React.createElement("span", null, "10 · Amazing")
+          )
+        ),
+
+        React.createElement("div", { className: "section-divider" },
+          React.createElement("hr"),
+          React.createElement("span", null, "Notes (optional)"),
+          React.createElement("hr")
+        ),
+
+        React.createElement("textarea", {
+          className: "notes-input",
+          placeholder: "What did you eat? How do you feel? Any observations...",
+          value: notes,
+          onChange: e => setNotes(e.target.value)
+        }),
+
+        React.createElement("div", { style: { display: "flex", gap: "10px", marginTop: "16px" } },
+          React.createElement("button", { className: "btn btn-success", onClick: saveMeal, disabled: hungerAfter === null }, "💾 Save Meal"),
+          React.createElement("button", { className: "btn btn-secondary", onClick: cancel }, "Cancel")
+        )
+      )
+    )
+  );
+}
+
+function HistoryTab({ log }) {
+  const hungerChartRef = useRef(null);
+  const mealChartRef = useRef(null);
+  const hungerChartInstance = useRef(null);
+  const mealChartInstance = useRef(null);
+
+  useEffect(() => {
+    if (!hungerChartRef.current) return;
+    if (hungerChartInstance.current) { hungerChartInstance.current.destroy(); hungerChartInstance.current = null; }
+
+    const allPoints = log
+      .filter(e => e.type === "checkin" || e.type === "meal")
+      .flatMap(e => {
+        if (e.type === "checkin") return [{ t: e.timestamp, v: e.rating, type: "checkin" }];
+        const pts = [];
+        if (e.mealStart) pts.push({ t: e.mealStart, v: e.hungerBefore, type: "meal-before" });
+        if (e.mealEnd) pts.push({ t: e.mealEnd, v: e.hungerAfter, type: "meal-after" });
+        return pts;
+      })
+      .sort((a, b) => new Date(a.t) - new Date(b.t));
+
+    if (allPoints.length === 0) return;
+
+    const labels = allPoints.map(p => formatTime(p.t));
+    const data = allPoints.map(p => p.v);
+    const pointColors = allPoints.map(p =>
+      p.type === "checkin" ? "#C0503A" : p.type === "meal-before" ? "#4a8868" : "#C8A830"
+    );
+
+    hungerChartInstance.current = new Chart(hungerChartRef.current, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [{
+          label: "Hunger / Fullness Level",
+          data,
+          borderColor: "#C0503A",
+          backgroundColor: "rgba(192,80,58,0.08)",
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: pointColors,
+          pointBorderColor: "white",
+          pointBorderWidth: 2,
+          pointRadius: 7,
+          pointHoverRadius: 9,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: {
+          callbacks: {
+            label: ctx => {
+              const pt = allPoints[ctx.dataIndex];
+              const name = RATINGS[pt.v]?.name || "";
+              const typeLabel = pt.type === "checkin" ? "Check-in" : pt.type === "meal-before" ? "Before meal" : "After meal";
+              return `${typeLabel}: ${pt.v} · ${name}`;
+            }
+          }
+        }},
+        scales: {
+          y: { min: 0, max: 10, ticks: { stepSize: 1 }, grid: { color: "#f0e8e0" },
+            title: { display: true, text: "Rating (0–10)", color: "#8a7a70" }
+          },
+          x: { grid: { display: false }, ticks: { maxRotation: 40, font: { size: 10 } } }
+        }
+      }
+    });
+    return () => { if (hungerChartInstance.current) hungerChartInstance.current.destroy(); };
+  }, [log]);
+
+  useEffect(() => {
+    if (!mealChartRef.current) return;
+    if (mealChartInstance.current) { mealChartInstance.current.destroy(); mealChartInstance.current = null; }
+
+    const meals = log.filter(e => e.type === "meal" && e.hungerBefore != null && e.hungerAfter != null);
+    if (meals.length === 0) return;
+
+    const sorted = [...meals].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+    mealChartInstance.current = new Chart(mealChartRef.current, {
+      type: "line",
+      data: {
+        labels: sorted.map((_, i) => `Meal ${i + 1}`),
+        datasets: [
+          {
+            label: "Hunger Before",
+            data: sorted.map(m => m.hungerBefore),
+            borderColor: "#E07060",
+            backgroundColor: "rgba(224,112,96,0.1)",
+            tension: 0.4,
+            pointBackgroundColor: "#E07060",
+            pointBorderColor: "white",
+            pointBorderWidth: 2,
+            pointRadius: 7,
+          },
+          {
+            label: "Fullness After",
+            data: sorted.map(m => m.hungerAfter),
+            borderColor: "#4a8868",
+            backgroundColor: "rgba(74,136,104,0.1)",
+            tension: 0.4,
+            pointBackgroundColor: sorted.map(m => {
+              const t = m.tasteSatisfaction || 5;
+              const alpha = Math.round((t / 10) * 255).toString(16).padStart(2, "0");
+              return `#4a8868`;
+            }),
+            pointBorderColor: "white",
+            pointBorderWidth: 2,
+            pointRadius: sorted.map(m => 5 + (m.tasteSatisfaction || 5) * 0.8),
+          },
+          {
+            label: "Taste Satisfaction",
+            data: sorted.map(m => m.tasteSatisfaction || 5),
+            borderColor: "#C8A830",
+            backgroundColor: "rgba(200,168,48,0.1)",
+            tension: 0.4,
+            borderDash: [5, 4],
+            pointBackgroundColor: "#C8A830",
+            pointBorderColor: "white",
+            pointBorderWidth: 2,
+            pointRadius: 6,
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: {
+          y: { min: 0, max: 10, ticks: { stepSize: 1 }, grid: { color: "#f0e8e0" } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+    return () => { if (mealChartInstance.current) mealChartInstance.current.destroy(); };
+  }, [log]);
+
+  const reversedLog = [...log].reverse();
+
+  return React.createElement("div", null,
+    React.createElement("div", { className: "chart-container" },
+      React.createElement("h3", null, "📈 Hunger & Fullness Over Time"),
+      log.length < 2
+        ? React.createElement("div", { className: "empty-state" },
+            React.createElement("div", { className: "empty-icon" }, "📊"),
+            React.createElement("p", null, "Log at least 2 check-ins to see your chart")
+          )
+        : React.createElement("div", { className: "chart-wrap" },
+            React.createElement("canvas", { ref: hungerChartRef })
+          )
+    ),
+
+    React.createElement("div", { className: "chart-container" },
+      React.createElement("h3", null, "🍽️ Meal Hunger · Before vs After"),
+      log.filter(e => e.type === "meal").length < 1
+        ? React.createElement("div", { className: "empty-state" },
+            React.createElement("div", { className: "empty-icon" }, "🍜"),
+            React.createElement("p", null, "Log a meal to see before/after comparisons")
+          )
+        : React.createElement("div", { className: "chart-wrap" },
+            React.createElement("canvas", { ref: mealChartRef })
+          )
+    ),
+
+    React.createElement("div", { className: "log-table" },
+      React.createElement("h3", null, "🗒️ All Logs"),
+      reversedLog.length === 0
+        ? React.createElement("div", { className: "empty-state" },
+            React.createElement("div", { className: "empty-icon" }, "🕊️"),
+            React.createElement("p", null, "No logs yet — start checking in!")
+          )
+        : React.createElement("div", null,
+            ...reversedLog.map((entry, i) => {
+              if (entry.type === "checkin") {
+                const r = entry.rating;
+                return React.createElement("div", { key: i, className: "log-entry" },
+                  React.createElement("div", { className: "log-badge", style: { background: CARD_COLORS[r] } }, r),
+                  React.createElement("div", { className: "log-entry-info" },
+                    React.createElement("div", { className: "log-entry-title" }, `${RATINGS[r].icon} ${RATINGS[r].name}`),
+                    React.createElement("div", { className: "log-entry-meta" }, "Quick check-in")
+                  ),
+                  React.createElement("div", { className: "log-entry-time" }, formatTime(entry.timestamp))
+                );
+              } else {
+                return React.createElement("div", { key: i, className: "log-entry" },
+                  React.createElement("div", { className: "log-badge", style: { background: "#4a8868", fontSize: "1.2rem" } }, "🍽️"),
+                  React.createElement("div", { className: "log-entry-info" },
+                    React.createElement("div", { className: "log-entry-title" }, "Meal Logged"),
+                    React.createElement("div", { className: "log-entry-meta" },
+                      `Before: ${entry.hungerBefore} (${RATINGS[entry.hungerBefore]?.name}) → After: ${entry.hungerAfter} (${RATINGS[entry.hungerAfter]?.name}) · Taste: ${entry.tasteSatisfaction}/10`
+                    ),
+                    entry.notes && React.createElement("div", { className: "log-entry-meta", style: { fontStyle: "italic", marginTop: "2px" } }, `"${entry.notes}"`)
+                  ),
+                  React.createElement("div", { className: "log-entry-time" }, formatTime(entry.timestamp))
+                );
+              }
+            })
+          )
+    )
+  );
+}
+
+function App() {
+  const [tab, setTab] = useState("checkin");
+  const [log, setLog] = useState(() => loadLog());
+
+  const addEntry = useCallback((entry) => {
+    setLog(prev => {
+      const next = [...prev, entry];
+      saveLog(next);
+      return next;
+    });
+  }, []);
+
+  const tabs = [
+    { id: "checkin", label: "Check In" },
+    { id: "meal", label: "Log Meal" },
+    { id: "history", label: "History" },
+  ];
+
+  return React.createElement("div", null,
+    React.createElement("header", null,
+      React.createElement("h1", null, "Appetite Check-In"),
+      React.createElement("p", null, "A harmony guide to body signals")
+    ),
+    React.createElement("nav", null,
+      ...tabs.map(t => React.createElement("button", {
+        key: t.id,
+        className: t.id === tab ? "active" : "",
+        onClick: () => setTab(t.id)
+      }, t.label))
+    ),
+    React.createElement("div", { className: `tab-content ${tab === "checkin" ? "active" : ""}` },
+      React.createElement(CheckInTab, { onLog: addEntry })
+    ),
+    React.createElement("div", { className: `tab-content ${tab === "meal" ? "active" : ""}` },
+      React.createElement(MealTab, { onLog: addEntry })
+    ),
+    React.createElement("div", { className: `tab-content ${tab === "history" ? "active" : ""}` },
+      React.createElement(HistoryTab, { log })
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+</script>
+</body>
+</html>
